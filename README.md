@@ -1,34 +1,51 @@
 # GitHub Guardian
 
-An AI-powered static code analyzer that scans GitHub repositories for security vulnerabilities. Paste a repo URL, pick a model from **Anthropic (Claude)**, **OpenAI (GPT)** or **Google (Gemini)**, and Guardian returns a prioritized, source-cited security report, including an executive summary you can export as a PDF.
+An AI-powered static code analyzer that scans GitHub repositories for security vulnerabilities. Paste a repo URL, pick a model from **Anthropic (Claude)**, **OpenAI (GPT)** or **Google (Gemini)** with your own API key, and Guardian returns a prioritized, source-cited security report with an executive summary you can export as a PDF.
 
 **Stack:** TypeScript · React 19 · Vite 8 · Tailwind CSS 4 · Anthropic, OpenAI and Google Gen AI SDKs · GitHub REST API · jsPDF
 
 ## Features
 
-- **Bring your own key, any major provider.** Pick Claude, GPT or Gemini in Settings, paste your API key, and choose a model, either from the suggested defaults or from the live list your key can access ("Load available models").
-- **No backend, no leaked keys.** Keys are kept in your browser (for the tab only by default, or on the device if you opt in) and are sent only to the provider you choose. Production builds never contain an API key.
-- **Broad coverage.** Scans IaC (Terraform, Dockerfiles, Compose, Kubernetes YAML, Bicep), application code (JS/TS, Python, Go, Java, Kotlin, Rust, C#, PHP, Ruby, C/C++ and more) and config files for IaC misconfigurations, OWASP Top 10 issues, LLM app risks and hardcoded secrets.
-- **Structured, enforceable output.** One JSON Schema drives every provider's native structured-output mode (Claude `output_config.format`, OpenAI strict `json_schema`, Gemini `responseJsonSchema`), so every finding has a file, line, severity, fix and time-to-fix.
-- **Cited recommendations.** Every finding and recommendation cites authoritative sources (OWASP, CIS, NIST, vendor docs).
-- **Executive summary and PDF.** A risk-ranked action plan (Risk = Impact × Likelihood), exportable as a PDF with clickable sources.
-- **Private repos and rate limits.** Add an optional GitHub token to scan private repositories and raise GitHub's rate limit. Without one, file contents come from `raw.githubusercontent.com`, so even large public repos stay within the unauthenticated API limit.
-- **Smart file selection.** Skips vendored code, build output, lockfiles, minified files and symlinks, then fits files to a context budget (IaC first, then source, then config), and tells you when a repo was only partially scanned.
+- **Any major provider, your own key.** Choose Claude, GPT or Gemini in Settings, paste your API key, and pick a model from the suggested defaults or from the live list your key can access ("Load available models"). You can also type any model ID.
+- **No backend, no leaked keys.** Everything runs in your browser. Keys are sent only to the provider you choose and are kept for the current tab unless you tick "Remember keys on this device". Production builds never contain an API key.
+- **Broad coverage.** Scans IaC (Terraform, Dockerfiles, Compose, Kubernetes YAML, Bicep), application code (JS/TS, Python, Go, Java, Kotlin, Rust, C#, PHP, Ruby, Swift, C/C++ and more) and config files for IaC misconfigurations, OWASP Top 10 issues, LLM app risks (OWASP Top 10 for LLM Applications) and hardcoded secrets.
+- **Structured, enforceable output.** One JSON Schema drives every provider's native structured-output mode (Claude `output_config.format`, OpenAI strict `json_schema`, Gemini `responseJsonSchema`), so every finding has a file, line, severity, fix and time-to-fix estimate.
+- **Cited recommendations.** Every finding and holistic recommendation cites authoritative sources (OWASP, CIS, NIST, vendor docs).
+- **Executive summary and PDF export.** A risk-ranked action plan (Risk = Impact × Likelihood), downloadable as a PDF with clickable sources.
+- **Interactive report.** Severity counts, findings you can filter by severity, a "View file" link to the exact line on GitHub, and a timeline of the prioritized action plan.
+- **Private repos and rate limits.** An optional GitHub token (read-only Contents access) scans private repositories and raises GitHub's rate limit. Without one, file contents come from `raw.githubusercontent.com`, so large public repos stay within the unauthenticated API limit.
+- **Smart file selection.** Skips vendored code, build output, lockfiles, minified files and symlinks, then fits files to a context budget and tells you when a repo was only partially scanned.
 - **Prompt-injection aware.** Repository files are treated as untrusted data; attempts to instruct the model from inside the code are reported as findings.
+- **Live progress.** Each stage (resolve repo, read tree, download files, AI audit) is shown as it runs, and a scan can be cancelled at any time.
 
 ## How It Works
 
 ```
-Repo URL ──> GitHub API (tree) + raw file contents ──> filter, prioritize, fit to budget
+Repo URL ──> GitHub API (repo + tree) + raw file contents ──> filter, prioritize, fit to budget
          ──> Claude / GPT / Gemini (schema-constrained JSON) ──> interactive report + PDF export
 ```
 
+1. The URL is parsed and the default branch is resolved (or the branch from a `/tree/<branch>` URL is used).
+2. The repo tree is fetched and filtered to supported file types.
+3. Files are prioritized (IaC first, then source, then config, smaller files first) and fitted to the scan budget, then downloaded 8 at a time.
+4. The chosen model audits the files against a strict response schema.
+5. Results render as an interactive report and are cached in memory for 1 hour per repo, branch and model.
+
+**Accepted inputs:** `https://github.com/owner/repo`, `github.com/owner/repo`, `owner/repo`, or `https://github.com/owner/repo/tree/branch`.
+
+**Scan limits:** up to 300 files, 200 KB per file, and about 600 KB of code in total per scan.
+
+**Claude specifics:** responses are streamed, and on models that support it the server-side refusal fallback is enabled, so a security review that trips a safety classifier is retried on a fallback model instead of failing.
+
 ## Run Locally
 
-**Prerequisites:** Node.js 20.19+ (or 22.12+)
+**Prerequisites:** Node.js 20.19+ or 22.12+
 
 ```bash
 npm install
+```
+
+```bash
 npm run dev
 ```
 
@@ -40,15 +57,44 @@ Open the app, click **Settings**, choose a provider and paste your key:
 | OpenAI | `gpt-5.5` | https://platform.openai.com/api-keys |
 | Google | `gemini-3.8-flash` | https://aistudio.google.com/apikey |
 
-For local convenience you can prefill keys by copying `.env.example` to `.env.local`. Those values are read only by `npm run dev` and are never bundled into `npm run build`.
+For local convenience you can prefill keys by copying `.env.example` to `.env.local`. Those values are read only by `npm run dev` and are never bundled into a production build.
 
-```bash
-npm run build      # type-check + production build to dist/
-npm run preview    # serve the production build
+| Script | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Type-check, then build to `dist/` |
+| `npm run preview` | Serve the production build |
+| `npm run typecheck` | Type-check only |
+
+`dist/` is a static site, so it can be hosted on any static host (Vercel, Netlify, GitHub Pages).
+
+## Privacy
+
+- Your code is sent to GitHub (to read it) and to the one model provider you select. Nothing else receives it.
+- API keys and the GitHub token are stored in `sessionStorage` by default, or `localStorage` if you opt in. "Clear all keys" in Settings removes them.
+- Each provider's own data-retention policy applies to the code you send for analysis.
+
+## Project Structure
+
+```
+src/
+├── App.tsx                 page layout, scan flow
+├── components/             Header, SettingsPanel, ScanProgress, ResultsDisplay,
+│                           ExecutiveReport, FindingCard, SeverityBadge, icons
+├── hooks/useSettings.ts    provider, model and key storage
+└── lib/
+    ├── github.ts           URL parsing, tree walk, file selection and download
+    ├── providers.ts        provider list and default models
+    ├── llm.ts              Claude, GPT and Gemini calls, model listing
+    ├── schema.ts           shared JSON Schema for structured output
+    ├── prompt.ts           system prompt and file packaging
+    ├── analyze.ts          scan orchestration and cache
+    └── pdf.ts              PDF report export
 ```
 
 ## Limitations & Future Work
 
 - Keys are used directly from the browser (each SDK's browser mode). That suits a personal tool. A shared, hosted deployment that pays for usage should proxy model calls through a backend instead.
-- Very large repositories are scanned as a prioritized subset that fits the context budget.
+- Very large repositories are scanned as a prioritized subset that fits the scan budget.
+- AI review supplements, but does not replace, a professional security assessment.
 - Planned: diff-aware rescans, SARIF export and CI integration.
