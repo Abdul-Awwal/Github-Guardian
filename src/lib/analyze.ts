@@ -3,6 +3,7 @@ import { fetchRepository } from './github';
 import { buildUserPrompt, SYSTEM_PROMPT } from './prompt';
 import { PROVIDERS, type ProviderId } from './providers';
 import { runAnalysis } from './llm';
+import { redactSecrets } from './redact';
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const cache = new Map<string, { result: AnalysisResult; at: number }>();
@@ -27,6 +28,14 @@ export async function scanRepository(opts: ScanOptions): Promise<AnalysisResult>
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.result;
 
+  // Redact secrets before anything is sent to a third-party model provider.
+  let redactions = 0;
+  const files = repo.files.map((f) => {
+    const r = redactSecrets(f.path, f.content);
+    redactions += r.count;
+    return { path: f.path, content: r.content };
+  });
+
   const meta = {
     repo: repoName,
     branch: repo.ref.branch,
@@ -35,6 +44,7 @@ export async function scanRepository(opts: ScanOptions): Promise<AnalysisResult>
     filesScanned: repo.files.length,
     filesSkipped: repo.skipped,
     truncated: repo.truncated,
+    redactions,
     scannedAt: new Date().toISOString(),
   };
 
@@ -53,7 +63,7 @@ export async function scanRepository(opts: ScanOptions): Promise<AnalysisResult>
     model,
     apiKey,
     system: SYSTEM_PROMPT,
-    prompt: buildUserPrompt(repoName, repo.files, repo.truncated),
+    prompt: buildUserPrompt(repoName, files, repo.truncated),
     signal,
   });
 

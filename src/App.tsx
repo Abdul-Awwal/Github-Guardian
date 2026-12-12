@@ -126,6 +126,10 @@ export default function App() {
                   ))}
                 </div>
 
+                <p className="mt-4 text-xs text-muted">
+                  Code is sent from your browser to {provider.vendor} for analysis. Likely secrets are redacted first.
+                </p>
+
                 {!apiKey && (
                   <p className="mt-6 text-sm text-muted">
                     Add an{' '}

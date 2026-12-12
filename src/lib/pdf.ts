@@ -1,4 +1,5 @@
 import type { AnalysisResult, Severity, Source } from '../types';
+import { displayHost, safeUrl } from './sanitize';
 
 type RGB = [number, number, number];
 
@@ -49,9 +50,16 @@ export async function downloadReportPdf(result: AnalysisResult): Promise<void> {
       ensure(5);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
-      color(ACCENT);
-      const label: string = doc.splitTextToSize(s.title || s.url, MAX - indent)[0];
-      doc.textWithLink(label, M + indent, y, { url: s.url });
+      const href = safeUrl(s.url);
+      // Only https links become clickable; the real host is always printed next to the title.
+      const label: string = doc.splitTextToSize(href ? `${s.title} (${displayHost(href)})` : s.title, MAX - indent)[0];
+      if (href) {
+        color(ACCENT);
+        doc.textWithLink(label, M + indent, y, { url: href });
+      } else {
+        color(MUTED);
+        doc.text(label, M + indent, y);
+      }
       y += 4.5;
     }
     y += 2;
@@ -65,11 +73,15 @@ export async function downloadReportPdf(result: AnalysisResult): Promise<void> {
 
   const { meta, executiveSummary, vulnerabilities, holisticRecommendations } = result;
 
-  text('GITHUB GUARDIAN', { size: 9, bold: true, c: ACCENT, gap: 1 });
+  text('GITHUB GUARDIAN', { size: 9, bold: true, c: ACCENT, gap: 6 });
   text('Security Report', { size: 22, bold: true, gap: 3 });
   text(`${meta.repo} (${meta.branch})`, { size: 11, mono: true, c: MUTED, gap: 1 });
   text(
     `${meta.filesScanned} files scanned with ${meta.provider} ${meta.model} on ${new Date(meta.scannedAt).toLocaleString()}`,
+    { size: 9, c: MUTED, gap: 1 },
+  );
+  text(
+    `${meta.redactions ? `${meta.redactions} likely secret values were redacted before analysis. ` : ''}AI-generated findings: verify before acting.`,
     { size: 9, c: MUTED, gap: 6 },
   );
 

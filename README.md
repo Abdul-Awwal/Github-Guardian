@@ -15,7 +15,9 @@ An AI-powered static code analyzer that scans GitHub repositories for security v
 - **Interactive report.** Severity counts, findings you can filter by severity, a "View file" link to the exact line on GitHub, and a timeline of the prioritized action plan.
 - **Private repos and rate limits.** An optional GitHub token (read-only Contents access) scans private repositories and raises GitHub's rate limit. Without one, file contents come from `raw.githubusercontent.com`, so large public repos stay within the unauthenticated API limit.
 - **Smart file selection.** Skips vendored code, build output, lockfiles, minified files and symlinks, then fits files to a context budget and tells you when a repo was only partially scanned.
-- **Prompt-injection aware.** Repository files are treated as untrusted data; attempts to instruct the model from inside the code are reported as findings.
+- **Prompt-injection resistant.** Each file is wrapped in a delimiter carrying a random per-scan nonce, and any delimiter-like text inside files is neutralised, so a malicious repository cannot break out of the data block. Attempts to instruct the model from inside the code are reported as findings.
+- **Secrets redacted before they leave the browser.** Likely secret values (known token formats, private keys, credentials in URLs, quoted secret assignments, values in `.env`/`.tfvars` files) are replaced with markers before code is sent to a provider. Key names and line numbers are kept so the model can still report them.
+- **Model output treated as untrusted.** Every response is validated and normalised (types, enums, lengths, counts) before rendering, and source links must be `https`, with their real domain always shown, in both the UI and the PDF.
 - **Live progress.** Each stage (resolve repo, read tree, download files, AI audit) is shown as it runs, and a scan can be cancelled at any time.
 
 ## How It Works
@@ -57,21 +59,25 @@ Open the app, click **Settings**, choose a provider and paste your key:
 | OpenAI | `gpt-5.5` | https://platform.openai.com/api-keys |
 | Google | `gemini-3.8-flash` | https://aistudio.google.com/apikey |
 
-For local convenience you can prefill keys by copying `.env.example` to `.env.local`. Those values are read only by `npm run dev` and are never bundled into a production build.
+Keys are always entered at runtime in Settings, including during development. The app never reads keys from environment variables, so there is nothing to leak into a build.
 
 | Script | What it does |
 |---|---|
 | `npm run dev` | Start the dev server |
-| `npm run build` | Type-check, then build to `dist/` |
+| `npm run build` | Type-check, build to `dist/`, then fail if `dist/` contains credential patterns or `vercel.json` is out of date |
+| `npm test` | Unit tests for redaction, prompt delimiters and output validation |
 | `npm run preview` | Serve the production build |
 | `npm run typecheck` | Type-check only |
+| `npm run sync-headers` | Regenerate `vercel.json` after editing `security-headers.ts` |
 
-`dist/` is a static site, so it can be hosted on any static host (Vercel, Netlify, GitHub Pages).
+`dist/` is a static site. The security headers below ship with it: `vercel.json` for Vercel, `dist/_headers` for Netlify and Cloudflare Pages, and a CSP `<meta>` tag for any other host (for example GitHub Pages).
 
-## Privacy
+## Security & Privacy
 
-- Your code is sent to GitHub (to read it) and to the one model provider you select. Nothing else receives it.
-- API keys and the GitHub token are stored in `sessionStorage` by default, or `localStorage` if you opt in. "Clear all keys" in Settings removes them.
+- Your code is sent to GitHub (to read it) and to the one model provider you select. Nothing else receives it, and likely secret values are redacted first.
+- API keys and the GitHub token are stored in `sessionStorage` by default, or `localStorage` if you opt in. "Clear all keys" in Settings removes them. Use dedicated, spend-capped provider keys and a fine-grained, read-only, short-lived GitHub token.
+- Production builds enforce a strict Content-Security-Policy (`security-headers.ts`): scripts load only from the app's origin, and network requests may only go to GitHub and the three provider APIs, which blocks exfiltration of stored keys to any other host. Fonts are self-hosted, so no third-party origins are needed. `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options` and `Permissions-Policy` are set as well.
+- CI runs `npm audit`, the unit tests, the build-time credential check and CodeQL; Dependabot keeps dependencies current.
 - Each provider's own data-retention policy applies to the code you send for analysis.
 
 ## Project Structure
@@ -87,7 +93,9 @@ src/
     ├── providers.ts        provider list and default models
     ├── llm.ts              Claude, GPT and Gemini calls, model listing
     ├── schema.ts           shared JSON Schema for structured output
-    ├── prompt.ts           system prompt and file packaging
+    ├── prompt.ts           system prompt and nonce-delimited file packaging
+    ├── redact.ts           client-side secret redaction
+    ├── sanitize.ts         model output validation and link safety
     ├── analyze.ts          scan orchestration and cache
     └── pdf.ts              PDF report export
 ```
@@ -96,5 +104,6 @@ src/
 
 - Keys are used directly from the browser (each SDK's browser mode). That suits a personal tool. A shared, hosted deployment that pays for usage should proxy model calls through a backend instead.
 - Very large repositories are scanned as a prioritized subset that fits the scan budget.
-- AI review supplements, but does not replace, a professional security assessment.
+- Secret redaction is pattern-based and best-effort: unusual secret formats in variables with generic names can still reach the provider.
+- AI review supplements, but does not replace, a professional security assessment. A malicious repository can still try to influence the model's findings.
 - Planned: diff-aware rescans, SARIF export and CI integration.

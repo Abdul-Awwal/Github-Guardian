@@ -1,6 +1,7 @@
 import type { ModelAnalysis } from '../types';
 import type { ProviderId } from './providers';
 import { analysisJsonSchema } from './schema';
+import { sanitizeAnalysis } from './sanitize';
 
 export interface LlmRequest {
   provider: ProviderId;
@@ -120,18 +121,8 @@ function parseAnalysis(text: string): ModelAnalysis {
   } catch {
     throw new Error('The model returned malformed JSON. Please try again.');
   }
-  const d = data as Partial<ModelAnalysis>;
-  if (!Array.isArray(d.vulnerabilities) || !Array.isArray(d.holisticRecommendations) || !d.executiveSummary) {
-    throw new Error('The model response is missing required sections. Please try again.');
-  }
-  return {
-    vulnerabilities: d.vulnerabilities.map((v) => ({ ...v, line: v.line ?? null, sources: v.sources ?? [] })),
-    holisticRecommendations: d.holisticRecommendations.map((r) => ({ ...r, sources: r.sources ?? [] })),
-    executiveSummary: {
-      overview: d.executiveSummary.overview ?? '',
-      prioritizedActions: [...(d.executiveSummary.prioritizedActions ?? [])].sort((a, b) => a.rank - b.rank),
-    },
-  };
+  // Model output is attacker-influenced: validate and normalise every field before rendering.
+  return sanitizeAnalysis(data);
 }
 
 function friendlyError(err: unknown, provider: ProviderId): Error {

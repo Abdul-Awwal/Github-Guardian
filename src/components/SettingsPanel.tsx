@@ -143,6 +143,9 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
               placeholder={provider.keyPlaceholder}
               onChange={(v) => update({ keys: { ...settings.keys, [settings.provider]: v } })}
             />
+            <p className="text-xs leading-relaxed text-muted">
+              Use a dedicated key with a spending limit (a project-scoped key where the provider supports it), and revoke it if this device is shared.
+            </p>
             {keyLooksOff && (
               <p className="text-xs text-amber-700">This doesn't look like a {provider.vendor} key ({provider.keyPlaceholder}).</p>
             )}
@@ -198,7 +201,7 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
             </label>
             <SecretInput id={ids.gh} value={settings.githubToken} placeholder="github_pat_..." onChange={(v) => update({ githubToken: v })} />
             <p className="text-xs leading-relaxed text-muted">
-              Scan private repositories and raise GitHub's rate limit. A fine-grained token with read-only <span className="font-mono">Contents</span> access is enough.
+              Scan private repositories and raise GitHub's rate limit. Use a fine-grained token limited to the repositories you scan, with read-only <span className="font-mono">Contents</span> access and a short expiry.
             </p>
           </section>
 
@@ -213,11 +216,18 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
               <span>
                 <span className="block text-sm font-medium">Remember keys on this device</span>
                 <span className="block text-xs leading-relaxed text-muted">Off: keys are forgotten when you close this tab.</span>
+                {settings.remember && (
+                  <span className="mt-1.5 block text-xs leading-relaxed text-amber-800">
+                    Keys stay in this browser until you clear them. Don't enable this on a shared or public computer.
+                  </span>
+                )}
               </span>
             </label>
             <div className="flex gap-2.5 border-t border-line pt-3 text-xs leading-relaxed text-body">
               <LockIcon className="mt-0.5 size-4 shrink-0 text-accent" />
-              <p>Keys stay in your browser and are sent only to the provider you choose. There is no Guardian server.</p>
+              <p>
+                Keys stay in your browser and are sent only to the provider you choose. There is no Guardian server. Scanned code goes to GitHub and to that provider; likely secret values are redacted before it is sent.
+              </p>
             </div>
           </section>
         </div>
