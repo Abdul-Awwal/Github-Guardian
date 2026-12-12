@@ -1,0 +1,88 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import 'tailwindcss';
+
+/* Design tokens mirror the warm-minimalist portfolio palette. */
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  --color-paper: #faf9f6;
+  --color-paper-2: #f4f1ec;
+  --color-card: #ffffff;
+  --color-ink: #1a1a1a;
+  --color-ink-soft: #2a2a2a;
+  --color-body: #555555;
+  --color-muted: #888888;
+  --color-line: rgb(0 0 0 / 0.08);
+  --color-line-strong: rgb(0 0 0 / 0.15);
+  --color-accent: #c0785c;
+  --color-accent-hover: #b06a4e;
+  --color-accent-soft: rgb(192 120 92 / 0.08);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fade-up: fade-up 0.8s var(--ease-out-expo) both;
+  --animate-soft-pulse: soft-pulse 2.5s infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes soft-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-paper text-ink font-sans leading-relaxed;
+  }
+  ::selection {
+    background: rgb(192 120 92 / 0.25);
+  }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-thumb { background: rgb(0 0 0 / 0.15); border-radius: 3px; }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition-all duration-300 ease-out-expo disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+  @apply btn bg-ink text-paper enabled:hover:-translate-y-px enabled:hover:bg-ink-soft;
+}
+
+@utility btn-outline {
+  @apply btn border border-line-strong bg-transparent text-ink enabled:hover:-translate-y-px enabled:hover:border-ink;
+}
+
+@utility card {
+  @apply rounded-xl border border-line bg-card transition-all duration-300 ease-out-expo;
+}
+
+@utility card-hover {
+  @apply hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_4px_20px_rgb(0_0_0/0.04)];
+}
+
+@utility label {
+  @apply font-mono text-xs font-semibold uppercase tracking-[0.15em] text-accent;
+}
+
+@utility field {
+  @apply w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-ink focus:outline-none;
+}
+
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
