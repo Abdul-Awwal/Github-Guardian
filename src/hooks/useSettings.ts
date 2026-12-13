@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { devGithubToken, devKey, PROVIDERS, type ProviderId } from '../lib/providers';
+import { PROVIDERS, type ProviderId } from '../lib/providers';
 
 export interface Settings {
   provider: ProviderId;
@@ -23,8 +23,9 @@ const defaults: Settings = {
     openai: PROVIDERS.openai.defaultModel,
     google: PROVIDERS.google.defaultModel,
   },
-  keys: { anthropic: devKey('anthropic'), openai: devKey('openai'), google: devKey('google') },
-  githubToken: devGithubToken(),
+  // Keys are only ever entered at runtime in Settings; nothing is read from build-time env vars.
+  keys: { anthropic: '', openai: '', google: '' },
+  githubToken: '',
   remember: false,
 };
 

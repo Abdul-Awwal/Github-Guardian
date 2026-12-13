@@ -56,6 +56,8 @@ export interface ScanMeta {
   filesSkipped: number;
   /** True when the repo had more analyzable content than fit in the scan budget. */
   truncated: boolean;
+  /** Number of secret values redacted before the code was sent to the model. */
+  redactions: number;
   scannedAt: string;
 }
 

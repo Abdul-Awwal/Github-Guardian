@@ -46,23 +46,3 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
 };
 
 export const PROVIDER_ORDER: ProviderId[] = ['anthropic', 'openai', 'google'];
-
-/**
- * Optional local-development defaults. These are only read in `vite dev`;
- * production builds never inline them, so a deployed bundle never ships a key.
- */
-export function devKey(id: ProviderId): string {
-  // Each access is guarded by the DEV constant so the minifier drops it from production builds.
-  switch (id) {
-    case 'anthropic':
-      return import.meta.env.DEV ? (import.meta.env.VITE_ANTHROPIC_API_KEY ?? '') : '';
-    case 'openai':
-      return import.meta.env.DEV ? (import.meta.env.VITE_OPENAI_API_KEY ?? '') : '';
-    case 'google':
-      return import.meta.env.DEV ? (import.meta.env.VITE_GEMINI_API_KEY ?? '') : '';
-  }
-}
-
-export function devGithubToken(): string {
-  return import.meta.env.DEV ? (import.meta.env.VITE_GITHUB_TOKEN ?? '') : '';
-}

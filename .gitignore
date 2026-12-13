@@ -23,7 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
-# Env files (keep .env.example)
+# Env files (the app reads no keys from env vars; ignore any local ones)
 .env
 .env.*
-!.env.example

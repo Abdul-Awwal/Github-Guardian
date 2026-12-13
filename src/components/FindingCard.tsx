@@ -4,22 +4,31 @@ import { SeverityBadge } from './SeverityBadge';
 import { styleFor } from './severity';
 import { ClockIcon } from './icons/ClockIcon';
 import { ExternalIcon } from './icons/UiIcons';
+import { displayHost, safeUrl } from '../lib/sanitize';
 
 export function SourceList({ sources }: { sources: Source[] }) {
-  if (!sources.length) return null;
+  // Links come from model output, so re-check each one at render time and always show the real host.
+  const safe = sources.flatMap((s) => {
+    const href = safeUrl(s.url);
+    return href ? [{ ...s, href, host: displayHost(href) }] : [];
+  });
+  if (!safe.length) return null;
   return (
     <div className="mt-4">
       <p className="mb-1.5 text-xs font-semibold text-muted">Sources</p>
       <ul className="flex flex-wrap gap-1.5">
-        {sources.map((s) => (
-          <li key={s.url}>
+        {safe.map((s) => (
+          <li key={s.href}>
             <a
-              href={s.url}
+              href={s.href}
               target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex max-w-xs items-center gap-1 rounded bg-accent-soft px-2 py-1 font-mono text-[0.7rem] text-accent transition-colors hover:text-accent-hover"
+              rel="noopener noreferrer nofollow"
+              referrerPolicy="no-referrer"
+              title={s.href}
+              className="inline-flex max-w-sm items-center gap-1.5 rounded bg-accent-soft px-2 py-1 font-mono text-[0.7rem] text-accent transition-colors hover:text-accent-hover"
             >
               <span className="truncate">{s.title}</span>
+              <span className="shrink-0 text-muted">{s.host}</span>
               <ExternalIcon className="size-3 shrink-0" />
             </a>
           </li>

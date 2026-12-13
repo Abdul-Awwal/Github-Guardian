@@ -81,6 +81,11 @@ export function ResultsDisplay({ result }: { result: AnalysisResult }) {
         </p>
       )}
 
+      <p className="mt-5 text-xs leading-relaxed text-muted">
+        {meta.redactions > 0 && `${meta.redactions} likely secret value${meta.redactions === 1 ? ' was' : 's were'} redacted before the code was sent to ${meta.provider}. `}
+        AI findings can be wrong, and a malicious repository may try to manipulate them. Verify before acting, and check where a link goes before opening it.
+      </p>
+
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {SEVERITIES.map((s) => (
           <button
