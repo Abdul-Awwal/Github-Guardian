@@ -2,6 +2,8 @@ import type { ModelAnalysis } from '../types';
 import type { ProviderId } from './providers';
 import { analysisJsonSchema } from './schema';
 import { sanitizeAnalysis } from './sanitize';
+import type { LocalConfig } from './local';
+import { chatLocal, listLocalModels, LocalServerError, withInlineSchema } from './localClient';
 
 export interface LlmRequest {
   provider: ProviderId;
@@ -10,6 +12,10 @@ export interface LlmRequest {
   system: string;
   prompt: string;
   signal?: AbortSignal;
+  /** Required when provider is 'local'. */
+  local?: { config: LocalConfig; baseUrl: string };
+  /** Called with the number of characters received so far, for streaming progress. */
+  onProgress?: (receivedChars: number) => void;
 }
 
 /** Claude models that accept server-side refusal fallbacks (`fallbacks: "default"`). */
@@ -113,13 +119,22 @@ async function callGemini({ model, apiKey, system, prompt, signal }: LlmRequest)
   return response.text ?? '';
 }
 
-function parseAnalysis(text: string): ModelAnalysis {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '');
+/** Pulls the JSON object out of a reply that may carry code fences, reasoning blocks or prose around it. */
+export function extractJson(text: string): string {
+  let cleaned = text.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  if (cleaned.startsWith('{')) return cleaned;
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  return start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned;
+}
+
+export function parseAnalysis(text: string): ModelAnalysis {
   let data: unknown;
   try {
-    data = JSON.parse(cleaned);
+    data = JSON.parse(extractJson(text));
   } catch {
-    throw new Error('The model returned malformed JSON. Please try again.');
+    throw new Error('The model returned malformed JSON. Please try again, or pick a stronger model.');
   }
   // Model output is attacker-influenced: validate and normalise every field before rendering.
   return sanitizeAnalysis(data);
@@ -129,7 +144,12 @@ function friendlyError(err: unknown, provider: ProviderId): Error {
   if (err instanceof DOMException && err.name === 'AbortError') return new Error('Scan cancelled.');
   const e = err as { status?: number; message?: string; name?: string };
   if (e?.name === 'APIUserAbortError') return new Error('Scan cancelled.');
-  const label = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google' }[provider];
+  if (err instanceof LocalServerError) {
+    if (err.status === 401 || err.status === 403) return new Error('The local server rejected the request. Check the API key in Settings.');
+    if (err.status === 404) return new Error(`The local server does not have that model, or the URL is wrong. ${err.message}`);
+    return new Error(err.message);
+  }
+  const label = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', local: 'The local server' }[provider];
   if (e?.status === 401 || e?.status === 403) return new Error(`${label} rejected the API key. Check it in Settings.`);
   if (e?.status === 404) return new Error(`${label} does not recognise that model ID. Pick another model in Settings.`);
   if (e?.status === 429) return new Error(`${label} rate limit or quota reached. Wait a moment and try again.`);
@@ -139,10 +159,25 @@ function friendlyError(err: unknown, provider: ProviderId): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
+function callLocalProvider(req: LlmRequest): Promise<string> {
+  if (!req.local) throw new Error('Set up the local server in Settings.');
+  return chatLocal({
+    config: req.local.config,
+    baseUrl: req.local.baseUrl,
+    model: req.model,
+    apiKey: req.apiKey,
+    system: withInlineSchema(req.system),
+    prompt: req.prompt,
+    signal: req.signal,
+    onProgress: req.onProgress,
+  });
+}
+
 export async function runAnalysis(req: LlmRequest): Promise<ModelAnalysis> {
   try {
     const text =
-      req.provider === 'anthropic' ? await callAnthropic(req)
+      req.provider === 'local' ? await callLocalProvider(req)
+      : req.provider === 'anthropic' ? await callAnthropic(req)
       : req.provider === 'openai' ? await callOpenAI(req)
       : await callGemini(req);
     if (!text) throw new Error('The model returned an empty response.');
@@ -153,8 +188,16 @@ export async function runAnalysis(req: LlmRequest): Promise<ModelAnalysis> {
 }
 
 /** Fetch the model IDs the key can use, for the model picker. */
-export async function listModels(provider: ProviderId, apiKey: string): Promise<string[]> {
+export async function listModels(
+  provider: ProviderId,
+  apiKey: string,
+  local?: { config: LocalConfig; baseUrl: string },
+): Promise<string[]> {
   try {
+    if (provider === 'local') {
+      if (!local) throw new Error('Set up the local server first.');
+      return await listLocalModels(local.config, local.baseUrl, apiKey);
+    }
     if (provider === 'anthropic') {
       const { default: Anthropic } = await import('@anthropic-ai/sdk');
       const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import type { Settings } from '../hooks/useSettings';
 import { listModels } from '../lib/llm';
 import { PROVIDER_ORDER, PROVIDERS, type ProviderId } from '../lib/providers';
+import { LocalServerSettings } from './LocalServerSettings';
 import { CheckIcon, ExternalIcon, EyeIcon, EyeOffIcon, LockIcon, RefreshIcon, SpinnerIcon, XIcon } from './icons/UiIcons';
 
 interface Props {
@@ -73,7 +74,7 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
   };
 
   const suggestions = loaded[settings.provider] ?? provider.models;
-  const keyLooksOff = apiKey.length > 0 && !provider.keyPattern.test(apiKey);
+  const keyLooksOff = apiKey.length > 0 && provider.keyPattern !== undefined && !provider.keyPattern.test(apiKey);
 
   return (
     <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
@@ -102,11 +103,11 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
         <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
           <section>
             <h3 className="mb-3 text-sm font-semibold">Provider</h3>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup">
               {PROVIDER_ORDER.map((id) => {
                 const p = PROVIDERS[id];
                 const active = id === settings.provider;
-                const hasKey = Boolean(settings.keys[id]);
+                const hasKey = !p.local && Boolean(settings.keys[id]);
                 return (
                   <button
                     key={id}
@@ -130,12 +131,24 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
             </div>
           </section>
 
+          {provider.local ? (
+            <LocalServerSettings
+              settings={settings}
+              update={update}
+              renderKey={(id) => (
+                <SecretInput id={id} value={settings.keys.local} placeholder="Optional" onChange={(v) => update({ keys: { ...settings.keys, local: v } })} />
+              )}
+            />
+          ) : (
+            <>
           <section className="space-y-2">
             <div className="flex items-baseline justify-between">
               <label htmlFor={ids.key} className="text-sm font-semibold">{provider.vendor} API key</label>
+              {provider.keyUrl && (
               <a href={provider.keyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover">
                 Get a key <ExternalIcon className="size-3" />
               </a>
+              )}
             </div>
             <SecretInput
               id={ids.key}
@@ -195,6 +208,9 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
             )}
           </section>
 
+            </>
+          )}
+
           <section className="space-y-2">
             <label htmlFor={ids.gh} className="text-sm font-semibold">
               GitHub token <span className="font-normal text-muted">(optional)</span>
@@ -226,7 +242,7 @@ export function SettingsPanel({ open, onClose, settings, update, clearSecrets }:
             <div className="flex gap-2.5 border-t border-line pt-3 text-xs leading-relaxed text-body">
               <LockIcon className="mt-0.5 size-4 shrink-0 text-accent" />
               <p>
-                Keys stay in your browser and are sent only to the provider you choose. There is no Guardian server. Scanned code goes to GitHub and to that provider; likely secret values are redacted before it is sent.
+                Keys stay in your browser and are sent only to the provider you choose. There is no Guardian server. Scanned code goes to GitHub and to that provider; likely secret values are redacted before it is sent. With a model on this computer, the code never leaves it.
               </p>
             </div>
           </section>

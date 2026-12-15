@@ -58,6 +58,8 @@ export interface ScanMeta {
   truncated: boolean;
   /** Number of secret values redacted before the code was sent to the model. */
   redactions: number;
+  /** True when the model ran on this machine (loopback server), so the code never left it. */
+  codeStayedLocal: boolean;
   scannedAt: string;
 }
 
@@ -69,4 +71,4 @@ export type ScanStage =
   | { stage: 'resolving' }
   | { stage: 'listing' }
   | { stage: 'fetching'; done: number; total: number }
-  | { stage: 'analyzing' };
+  | { stage: 'analyzing'; received?: number };
