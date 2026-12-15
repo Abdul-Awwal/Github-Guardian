@@ -8,7 +8,7 @@ const STEPS = [
   { key: 'analyzing', label: 'Auditing with AI' },
 ] as const;
 
-export function ScanProgress({ stage, model, onCancel }: { stage: ScanStage; model: string; onCancel: () => void }) {
+export function ScanProgress({ stage, model, local = false, onCancel }: { stage: ScanStage; model: string; local?: boolean; onCancel: () => void }) {
   const current = STEPS.findIndex((s) => s.key === stage.stage);
   return (
     <div className="card mx-auto max-w-xl p-6 text-left animate-fade-up" role="status" aria-live="polite">
@@ -30,7 +30,12 @@ export function ScanProgress({ stage, model, onCancel }: { stage: ScanStage; mod
                   <span className="ml-2 font-mono text-xs text-muted">{stage.done}/{stage.total}</span>
                 )}
                 {step.key === 'analyzing' && state === 'active' && (
-                  <span className="ml-2 font-mono text-xs text-muted">{model} · this can take a few minutes</span>
+                  <span className="ml-2 font-mono text-xs text-muted">
+                    {model} ·{' '}
+                    {stage.stage === 'analyzing' && stage.received
+                      ? `${stage.received.toLocaleString()} characters received`
+                      : local ? 'loading the model and reading the code' : 'this can take a few minutes'}
+                  </span>
                 )}
               </span>
             </li>

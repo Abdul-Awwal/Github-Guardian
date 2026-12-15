@@ -139,10 +139,12 @@ export async function fetchRepository(
   opts: {
     token?: string;
     signal?: AbortSignal;
+    /** Total content budget; smaller for local models with short context windows. */
+    maxTotalBytes?: number;
     onStage?: (s: { stage: 'resolving' } | { stage: 'listing' } | { stage: 'fetching'; done: number; total: number }) => void;
   } = {},
 ): Promise<FetchedRepo> {
-  const { token, signal, onStage } = opts;
+  const { token, signal, onStage, maxTotalBytes = MAX_TOTAL_BYTES } = opts;
   const parsed = parseRepoUrl(input);
 
   onStage?.({ stage: 'resolving' });
@@ -162,14 +164,14 @@ export async function fetchRepository(
   );
 
   const candidates = tree.tree
-    .filter((n) => n.type === 'blob' && n.mode !== '120000' && (n.size ?? 0) > 0 && (n.size ?? 0) <= MAX_FILE_BYTES)
+    .filter((n) => n.type === 'blob' && n.mode !== '120000' && (n.size ?? 0) > 0 && (n.size ?? 0) <= Math.min(MAX_FILE_BYTES, maxTotalBytes))
     .map((n) => ({ node: n, tier: tier(n.path) }))
     .filter((c): c is { node: TreeNode; tier: number } => c.tier !== null)
     // IaC first, then source, then config; smaller files first within a tier so more of the repo fits.
     .sort((a, b) => a.tier - b.tier || (a.node.size ?? 0) - (b.node.size ?? 0));
 
   const selected: TreeNode[] = [];
-  let budget = MAX_TOTAL_BYTES;
+  let budget = maxTotalBytes;
   for (const { node } of candidates) {
     if (selected.length >= MAX_FILES) break;
     const size = node.size ?? 0;

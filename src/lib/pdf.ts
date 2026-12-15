@@ -81,7 +81,7 @@ export async function downloadReportPdf(result: AnalysisResult): Promise<void> {
     { size: 9, c: MUTED, gap: 1 },
   );
   text(
-    `${meta.redactions ? `${meta.redactions} likely secret values were redacted before analysis. ` : ''}AI-generated findings: verify before acting.`,
+    `${meta.codeStayedLocal ? 'Analyzed by a model running on the local machine. ' : ''}${meta.redactions ? `${meta.redactions} likely secret values were redacted before analysis. ` : ''}AI-generated findings: verify before acting.`,
     { size: 9, c: MUTED, gap: 6 },
   );
 

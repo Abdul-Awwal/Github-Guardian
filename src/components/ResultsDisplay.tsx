@@ -82,6 +82,7 @@ export function ResultsDisplay({ result }: { result: AnalysisResult }) {
       )}
 
       <p className="mt-5 text-xs leading-relaxed text-muted">
+        {meta.codeStayedLocal && `Analyzed by a model on this computer: the code never left it. `}
         {meta.redactions > 0 && `${meta.redactions} likely secret value${meta.redactions === 1 ? ' was' : 's were'} redacted before the code was sent to ${meta.provider}. `}
         AI findings can be wrong, and a malicious repository may try to manipulate them. Verify before acting, and check where a link goes before opening it.
       </p>

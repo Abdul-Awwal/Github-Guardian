@@ -1,4 +1,4 @@
-export type ProviderId = 'anthropic' | 'openai' | 'google';
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'local';
 
 export interface ProviderInfo {
   id: ProviderId;
@@ -8,8 +8,10 @@ export interface ProviderInfo {
   /** Suggested models; the user may type any model ID or load the live list. */
   models: string[];
   keyPlaceholder: string;
-  keyUrl: string;
-  keyPattern: RegExp;
+  keyUrl?: string;
+  keyPattern?: RegExp;
+  /** Runs on a server the user controls (Ollama, LM Studio, llama.cpp, vLLM...). */
+  local?: boolean;
 }
 
 export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
@@ -43,6 +45,16 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     keyUrl: 'https://aistudio.google.com/apikey',
     keyPattern: /^AIza/,
   },
+  local: {
+    id: 'local',
+    name: 'Local',
+    vendor: 'Self-hosted',
+    defaultModel: '',
+    models: [],
+    keyPlaceholder: 'Optional',
+    local: true,
+  },
 };
 
-export const PROVIDER_ORDER: ProviderId[] = ['anthropic', 'openai', 'google'];
+export const PROVIDER_ORDER: ProviderId[] = ['anthropic', 'openai', 'google', 'local'];
+export const CLOUD_PROVIDERS: ProviderId[] = ['anthropic', 'openai', 'google'];
